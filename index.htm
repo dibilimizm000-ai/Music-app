@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoundWave Music Player</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #0b0d12; color: #f3f4f6; min-height: 100vh; }
+    .app { max-width: 720px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 92px; }
+    .header { position: sticky; top: 0; z-index: 10; background: rgba(11, 13, 18, 0.92); backdrop-filter: blur(12px); padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
+    .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .logo span { color: #1db954; }
+    .search-bar { display: flex; align-items: center; background: #171b26; border-radius: 12px; padding: 4px 6px 4px 12px; border: 1px solid #252b3b; }
+    #searchInput { flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; outline: none; padding: 8px 0; }
+    .search-btn { background: #1db954; color: #08120c; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .icon-btn { background: transparent; border: none; color: #d1d5db; font-size: 18px; cursor: pointer; padding: 6px; display: inline-flex; align-items: center; justify-content: center; }
+    .icon-btn.big { font-size: 26px; }
+    .icon-btn.active { color: #1db954; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 16px 10px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { white-space: nowrap; padding: 7px 14px; border-radius: 20px; border: 1px solid #252b3b; background: #141821; color: #d1d5db; font-size: 13px; cursor: pointer; }
+    .chip.active { background: #1db954; color: #07120b; border-color: #1db954; font-weight: 700; }
+    .tabs { display: flex; gap: 6px; padding: 0 16px 10px; border-bottom: 1px solid #1b2130; }
+    .tab { flex: 1; padding: 9px 10px; background: #141821; border: none; border-radius: 10px; color: #9ca3af; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .tab.active { background: #1f2636; color: #fff; }
+    #favCount { background: #1db954; color: #000; font-size: 11px; padding: 1px 6px; border-radius: 10px; margin-left: 4px; }
+    .content { padding: 14px 16px; flex: 1; }
+    .section-title { font-size: 16px; margin-bottom: 12px; color: #e5e7eb; }
+    .track-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .track-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: #141821; border-radius: 12px; border: 1px solid transparent; cursor: pointer; transition: background 0.15s; }
+    .track-item:hover { background: #1a2030; }
+    .track-item.active { background: #1b2620; border-color: #1db954; }
+    .track-cover { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+    .track-meta { flex: 1; overflow: hidden; }
+    .track-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-item.active .track-name { color: #1db954; }
+    .track-artist { font-size: 13px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .like-btn { background: transparent; border: none; color: #9ca3af; font-size: 20px; padding: 6px; cursor: pointer; }
+    .like-btn.liked { color: #1db954; }
+    .status-msg { text-align: center; padding: 36px 12px; color: #9ca3af; font-size: 14px; }
+    .mini-player { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(20, 24, 33, 0.96); backdrop-filter: blur(14px); border-top: 1px solid #262e40; z-index: 20; }
+    .mini-progress-wrap { width: 100%; height: 3px; background: #2b3447; cursor: pointer; }
+    .mini-progress { height: 100%; width: 0%; background: #1db954; }
+    .mini-body { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 10px; gap: 10px; }
+    .mini-info { flex: 1; display: flex; align-items: center; gap: 10px; overflow: hidden; cursor: pointer; }
+    #miniCover { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+    .mini-text { overflow: hidden; }
+    .mini-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-artist { font-size: 12px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-controls { display: flex; align-items: center; gap: 4px; }
+    .play-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: #1db954; color: #07120b; font-size: 16px; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .play-btn.large { width: 64px; height: 64px; font-size: 24px; }
+    .full-player { position: fixed; inset: 0; z-index: 50; background: #0b0d12; transform: translateY(100%); transition: transform 0.28s ease; overflow: hidden; }
+    .full-player.open { transform: translateY(0); }
+    .full-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(55px) brightness(0.32); z-index: 0; }
+    .full-content { position: relative; z-index: 1; max-width: 440px; height: 100%; margin: 0 auto; padding: 20px 24px 32px; display: flex; flex-direction: column; justify-content: space-between; }
+    .full-header { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #e5e7eb; font-weight: 600; }
+    .full-cover-wrap { display: flex; justify-content: center; margin: 12px 0; }
+    #fullCover { width: min(76vw, 310px); height: min(76vw, 310px); border-radius: 18px; object-fit: cover; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
+    .full-info { text-align: center; margin-bottom: 10px; }
+    .full-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .full-artist { font-size: 15px; color: #cbd5e1; }
+    .progress-section input[type="range"], .volume-row input[type="range"] { width: 100%; accent-color: #1db954; cursor: pointer; }
+    .time-row { display: flex; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin-top: 6px; }
+    .full-controls { display: flex; justify-content: space-between; align-items: center; margin: 14px 0; }
+    .volume-row { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <div class="logo">Sound<span>Wave</span></div>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Поиск артиста или песни..." autocomplete="off">
+      <button id="clearSearch" class="icon-btn" title="Очистить">✕</button>
+      <button id="searchBtn" class="search-btn">Найти</button>
+    </div>
+  </header>
+
+  <div class="chips" id="chipsContainer">
+    <button class="chip active" data-q="top hits">Топ хиты</button>
+    <button class="chip" data-q="The Weeknd">The Weeknd</button>
+    <button class="chip" data-q="Miyagi">Miyagi</button>
+    <button class="chip" data-q="phonk">Фонк</button>
+    <button class="chip" data-q="rock classics">Рок</button>
+    <button class="chip" data-q="pop hits">Поп</button>
+    <button class="chip" data-q="lofi beats">Lofi</button>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="search">Поиск</button>
+    <button class="tab" data-tab="favorites">Избранное <span id="favCount">0</span></button>
+    <button class="tab" data-tab="history">История</button>
+  </nav>
+
+  <main class="content">
+    <h3 id="sectionTitle" class="section-title">Популярное сейчас</h3>
+    <ul id="trackList" class="track-list"></ul>
+  </main>
+
+  <div class="mini-player" id="miniPlayer">
+    <div class="mini-progress-wrap" id="miniProgressWrap">
+      <div class="mini-progress" id="miniProgress"></div>
+    </div>
+    <div class="mini-body">
+      <div class="mini-info" id="openFullPlayer">
+        <img id="miniCover" src="https://via.placeholder.com/50/1e2433/ffffff?text=♫" alt="">
+        <div class="mini-text">
+          <div id="miniTitle" class="mini-title">Выберите трек</div>
+          <div id="miniArtist" class="mini-artist">SoundWave</div>
+        </div>
+      </div>
+      <div class="mini-controls">
+        <button id="miniLikeBtn" class="icon-btn" title="В избранное">♡</button>
+        <button id="miniPrevBtn" class="icon-btn">⏮</button>
+        <button id="miniPlayBtn" class="play-btn">▶</button>
+        <button id="miniNextBtn" class="icon-btn">⏭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="full-player" id="fullPlayer">
+    <div class="full-bg" id="fullBg"></div>
+    <div class="full-content">
+      <div class="full-header">
+        <button id="closeFullPlayer" class="icon-btn big">⌄</button>
+        <span>Сейчас играет</span>
+        <button id="fullLikeBtn" class="icon-btn big">♡</button>
+      </div>
+      <div class="full-cover-wrap">
+        <img id="fullCover" src="https://via.placeholder.com/300/1e2433/ffffff?text=♫" alt="">
+      </div>
+      <div class="full-info">
+        <div id="fullTitle" class="full-title">Название трека</div>
+        <div id="fullArtist" class="full-artist">Исполнитель</div>
+      </div>
+      <div class="progress-section">
+        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1">
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="durationTime">0:30</span>
+        </div>
+      </div>
+      <div class="full-controls">
+        <button id="shuffleBtn" class="icon-btn" title="Перемешать">🔀</button>
+        <button id="fullPrevBtn" class="icon-btn big">⏮</button>
+        <button id="fullPlayBtn" class="play-btn large">▶</button>
+        <button id="fullNextBtn" class="icon-btn big">⏭</button>
+        <button id="repeatBtn" class="icon-btn" title="Повтор">🔁</button>
+      </div>
+      <div class="volume-row">
+        <span>🔈</span>
+        <input type="range" id="volumeBar" min="0" max="1" step="0.01" value="0.9">
+        <span>🔊</span>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audio"></audio>
+</div>
+
+<script>
+  const audio = document.getElementById("audio");
+  const trackListEl = document.getElementById("trackList");
+  const sectionTitleEl = document.getElementById("sectionTitle");
+  const searchInput = document.getElementById("searchInput");
+  const searchBtn = document.getElementById("searchBtn");
+  const clearSearch = document.getElementById("clearSearch");
+  const favCountEl = document.getElementById("favCount");
+
+  const miniCover = document.getElementById("miniCover");
+  const miniTitle = document.getElementById("miniTitle");
+  const miniArtist = document.getElementById("miniArtist");
+  const miniPlayBtn = document.getElementById("miniPlayBtn");
+  const miniLikeBtn = document.getElementById("miniLikeBtn");
+  const miniProgress = document.getElementById("miniProgress");
+  const miniProgressWrap = document.getElementById("miniProgressWrap");
+
+  const fullPlayer = document.getElementById("fullPlayer");
+  const fullBg = document.getElementById("fullBg");
+  const fullCover = document.getElementById("fullCover");
+  const fullTitle = document.getElementById("fullTitle");
+  const fullArtist = document.getElementById("fullArtist");
+  const fullPlayBtn = document.getElementById("fullPlayBtn");
+  const fullLikeBtn = document.getElementById("fullLikeBtn");
+  const seekBar = document.getElementById("seekBar");
+  const currentTimeEl = document.getElementById("currentTime");
+  const durationTimeEl = document.getElementById("durationTime");
+  const volumeBar = document.getElementById("volumeBar");
+  const shuffleBtn = document.getElementById("shuffleBtn");
+  const repeatBtn = document.getElementById("repeatBtn");
+
+  let searchResults = [];
+  let favorites = JSON.parse(localStorage.getItem("sw_favorites") || "[]");
+  let historyList = JSON.parse(localStorage.getItem("sw_history") || "[]");
+
+  let activeTab = "search";
+  let currentQueue = [];
+  let currentIndex = -1;
+  let currentTrack = null;
+  let isShuffle = false;
+  let isRepeat = false;
+
+  audio.volume = 0.9;
+
+  function saveStorage() {
+    localStorage.setItem("sw_favorites", JSON.stringify(favorites));
+    localStorage.setItem("sw_history", JSON.stringify(historyList));
+    favCountEl.textContent = favorites.length;
+  }
+
+  function isLiked(track) {
+    return track && favorites.some(t => t.id === track.id);
+  }
+
+  function toggleLike(track) {
+    if (!track) return;
+    if (isLiked(track)) {
+      favorites = favorites.filter(t => t.id !== track.id);
+    } else {
+      favorites.unshift(track);
+    }
+    saveStorage();
+    updateLikeButtons();
+    renderCurrentTab();
+  }
+
+  function updateLikeButtons() {
+    const liked = isLiked(currentTrack);
+    miniLikeBtn.textContent = liked ? "♥" : "♡";
+    miniLikeBtn.classList.toggle("active", liked);
+    fullLikeBtn.textContent = liked ? "♥" : "♡";
+    fullLikeBtn.classList.toggle("active", liked);
+  }
+
+  function addToHistory(track) {
+    historyList = historyList.filter(t => t.id !== track.id);
+    historyList.unshift(track);
+    if (historyList.length > 30) historyList.pop();
+    saveStorage();
+  }
+
+  function formatTime(sec) {
+    if (!sec || isNaN(sec)) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  async function searchMusic(query) {
+    activeTab = "search";
+    updateTabUI();
+    sectionTitleEl.textContent = `Результаты: ${query}`;
+    trackListEl.innerHTML = `<li class="status-msg">Ищем треки...</li>`;
+
+    try {
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=20`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      searchResults = data.results
+        .filter(item => item.previewUrl)
+        .map(item => ({
+          id: item.trackId,
+          title: item.trackName,
+          artist: item.artistName,
+          cover: item.artworkUrl100.replace("100x100", "300x300"),
+          src: item.previewUrl
+        }));
+
+      if (!searchResults.length) {
+        trackListEl.innerHTML = `<li class="status-msg">Ничего не найдено</li>`;
+        return;
+      }
+
+      renderCurrentTab();
+    } catch (e) {
+      trackListEl.innerHTML = `<li class="status-msg">Ошибка сети. Попробуйте ещё раз.</li>`;
+    }
+  }
+
+  function getTabTracks() {
+    if (activeTab === "favorites") return favorites;
+    if (activeTab === "history") return historyList;
+    return searchResults;
+  }
+
+  function renderCurrentTab() {
+    const list = getTabTracks();
+    trackListEl.innerHTML = "";
+
+    if (!list.length) {
+      const msg = activeTab === "favorites"
+        ? "Пока нет избранных треков. Нажимайте на ♡"
+        : activeTab === "history"
+        ? "История прослушиваний пуста"
+        : "Введите название песни или артиста";
+      trackListEl.innerHTML = `<li class="status-msg">${msg}</li>`;
+      return;
+    }
+
+    list.forEach((track, index) => {
+      const li = document.createElement("li");
+      li.className = "track-item";
+      if (currentTrack && currentTrack.id === track.id) li.classList.add("active");
+
+      const liked = isLiked(track);
+      li.innerHTML = `
+        <img class="track-cover" src="${track.cover}" alt="">
+        <div class="track-meta">
+          <div class="track-name">${track.title}</div>
+          <div class="track-artist">${track.artist}</div>
+        </div>
+        <button class="like-btn ${liked ? "liked" : ""}" title="В избранное">${liked ? "♥" : "♡"}</button>
+      `;
+
+      li.querySelector(".like-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleLike(track);
+      });
+
+      li.addEventListener("click", () => {
+        currentQueue = [...list];
+        currentIndex = index;
+        playTrack(track);
+      });
+
+      trackListEl.appendChild(li);
+    });
+  }
+
+  function playTrack(track) {
+    currentTrack = track;
+    audio.src = track.src;
+    audio.play().catch(() => {});
+
+    miniCover.src = track.cover;
+    miniTitle.textContent = track.title;
+    miniArtist.textContent = track.artist;
+
+    fullCover.src = track.cover;
+    fullTitle.textContent = track.title;
+    fullArtist.textContent = track.artist;
+    fullBg.style.backgroundImage = `url(${track.cover})`;
+
+    updatePlayButtons();
+    updateLikeButtons();
+    addToHistory(track);
+    renderCurrentTab();
+  }
+
+  function togglePlay() {
+    if (!currentTrack) {
+      const list = getTabTracks();
+      if (list.length) {
+        currentQueue = [...list];
+        currentIndex = 0;
+        playTrack(list[0]);
+      }
+      return;
+    }
+    if (audio.paused) audio.play();
+    else audio.pause();
+  }
+
+  function updatePlayButtons() {
+    const icon = audio.paused ? "▶" : "❚❚";
+    miniPlayBtn.textContent = icon;
+    fullPlayBtn.textContent = icon;
+  }
+
+  function playNext() {
+    if (!currentQueue.length) return;
+    if (isShuffle && currentQueue.length > 1) {
+      let next;
+      do {
+        next = Math.floor(Math.random() * currentQueue.length);
+      } while (next === currentIndex);
+      currentIndex = next;
+    } else {
+      currentIndex = (currentIndex + 1) % currentQueue.length;
+    }
+    playTrack(currentQueue[currentIndex]);
+  }
+
+  function playPrev() {
+    if (!currentQueue.length) return;
+    if (audio.currentTime > 3) {
+      audio.currentTime = 0;
+      return;
+    }
+    currentIndex = (currentIndex - 1 + currentQueue.length) % currentQueue.length;
+    playTrack(currentQueue[currentIndex]);
+  }
+
+  function updateTabUI() {
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === activeTab);
+    });
+    if (activeTab === "favorites") sectionTitleEl.textContent = "Избранные треки";
+    if (activeTab === "history") sectionTitleEl.textContent = "Недавно прослушано";
+  }
+
+  audio.addEventListener("play", updatePlayButtons);
+  audio.addEventListener("pause", updatePlayButtons);
+  audio.addEventListener("ended", () => {
+    if (isRepeat) {
+      audio.currentTime = 0;
+      audio.play();
+    } else {
+      playNext();
+    }
+  });
+
+  audio.addEventListener("timeupdate", () => {
+    if (!audio.duration) return;
+    const pct = (audio.currentTime / audio.duration) * 105.style.width = `${pct}%`;
+    seekBar.value = pct;
+    currentTimeEl.textContent = formatTime(audio.currentTime);
+    durationTimeEl.textContent = formatTime(audio.duration);
+  });
+
+  seekBar.addEventListener("input", () => {
+    if (!audio.duration) return;
+    audio.currentTime = (seekBar.value / 100) * audio.duration;
+  });
+
+  miniProgressWrap.addEventListener("click", (e) => {
+    if (!audio.duration) return;
+    const rect = miniProgressWrap.getBoundingClientRect();
+    audio.currentTime = ((e.clientX - rect.left) / rect.width) * audio.duration;
+  });
+
+  volumeBar.addEventListener("input", () => {
+    audio.volume = volumeBar.value;
+  });
+
+  miniPlayBtn.addEventListener("click", togglePlay);
+  fullPlayBtn.addEventListener("click", togglePlay);
+  document.getElementById("miniNextBtn").addEventListener("click", playNext);
+  document.getElementById("fullNextBtn").addEventListener("click", playNext);
+  document.getElementById("miniPrevBtn").addEventListener("click", playPrev);
+  document.getElementById("fullPrevBtn").addEventListener("click", playPrev);
+
+  miniLikeBtn.addEventListener("click", () => toggleLike(currentTrack));
+  fullLikeBtn.addEventListener("click", () => toggleLike(currentTrack));
+
+  shuffleBtn.addEventListener("click", () => {
+    isShuffle = !isShuffle;
+    shuffleBtn.classList.toggle("active", isShuffle);
+  });
+
+  repeatBtn.addEventListener("click", () => {
+    isRepeat = !isRepeat;
+    repeatBtn.classList.toggle("active", isRepeat);
+  });
+
+  document.getElementById("openFullPlayer").addEventListener("click", () => {
+    fullPlayer.classList.add("open");
+  });
+  document.getElementById("closeFullPlayer").addEventListener("click", () => {
+    fullPlayer.classList.remove("open");
+  });
+
+  function handleSearch() {
+    const q = searchInput.value.trim();
+    if (q) searchMusic(q);
+  }
+
+  searchBtn.addEventListener("click", handleSearch);
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") handleSearch();
+  });
+  clearSearch.addEventListener("click", () => {
+    searchInput.value = "";
+    searchInput.focus();
+  });
+
+  document.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      searchInput.value = chip.dataset.q;
+      searchMusic(chip.dataset.q);
+    });
+  });
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      activeTab = tab.dataset.tab;
+      updateTabUI();
+      renderCurrentTab();
+    });
+  });
+
+  saveStorage();
+  searchMusic("The Weeknd");
+</script>
+
+</body>
+</html>
